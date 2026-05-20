@@ -1,0 +1,20 @@
+{
+  "indent_guides": {
+    "active_line_width": 2,
+    "coloring": "indent_aware"
+  },
+  "preferred_line_length": 80,
+  "soft_wrap": "bounded",
+  "file_types": {
+    "HTML": ["**/*.svg"]
+  },
+  "formatter": "auto",
+  "file_scan_exclusions": [
+    "**/.git",
+    "**/.zig-cache",
+    "**/zig-out",
+    "**/zig-pkg",
+    ".gitattributes",
+    ".gitignore",
+  ],
+}
