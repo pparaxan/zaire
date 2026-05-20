@@ -3,7 +3,12 @@
     .version = "0.0.0",
     .fingerprint = 0x910de1195c5cd3b5,
     .minimum_zig_version = "0.16.0",
-    // .dependencies = .{},
+    .dependencies = .{
+        .binder = .{
+            .url = "git+https://codeberg.org/pparaxan/binder#ba6a3a9b31c3172b894c5d47f21000a49939f2b2",
+            .hash = "binder-7.0.0-KglZgUZXAABBZmw6XxsriZoWlKpqx2eR3dDvyWyOGUTK",
+        },
+    },
     .paths = .{
         "build.zig",
         "build.zig.zon",
