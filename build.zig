@@ -6,7 +6,7 @@ pub fn build(b: *std.Build) !void {
 
     const binder = try @import("binder").generate(b, .{
         .source_dir = "src_docs",
-        .path_strategy = .flatten,
+        .path_strategy = .preserve_structure,
     });
 
     const doc_files = b.createModule(.{
