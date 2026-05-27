@@ -13,6 +13,7 @@
         "build.zig",
         "build.zig.zon",
         "src",
+        "src_docs",
         "LICENSE",
         //"README.md",
     },

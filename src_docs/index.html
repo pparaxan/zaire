@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>__ZAIRE_TITLE__</title>
+    <meta name="zaire-title" content="__ZAIRE_TITLE__">
+    <link rel="icon" href="icon.svg">
+    <link rel="stylesheet" href="main.css">
+    <!-- Disables the Dark Reader extension from automatically applying
+    dark mode to the site. The page is already dark. -->
+    <meta name="darkreader-lock">
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="utility-bar">
+        <div class="utility-brand">Powered by <a style="color: #f9b64a" href="https://codeberg.org/pparaxan/zaire">Zaire</a></div>
+        <div class="utility-actions">
+          <button id="searchToggle" class="utility-button" type="button" aria-expanded="false" aria-controls="searchPanel">Search</button>
+          <button id="versionButton" class="utility-button" type="button">Version</button>
+        </div>
+      </div>
+      <div id="searchPanel" class="search-panel hidden">
+        <div class="search-panel-inner">
+          <div class="search-panel-spacer" aria-hidden="true"></div>
+          <div class="search-panel-field">
+            <input type="search" id="search" autocomplete="off" spellcheck="false" placeholder="Search either the Zig standard library or __ZAIRE_TITLE__'s documentation">
+          </div>
+        </div>
+      </div>
+      <div class="masthead">
+        <a class="logo" href="#">
+          <img id="logo" src="icon.svg">
+        </a>
+        <div class="masthead-main">
+          <div class="nav-row">
+            <div id="sectNav" class="path-bar hidden">
+              <ul id="listNav"></ul>
+              <a id="sourceLink" class="source-link hidden">Source</a>
+            </div>
+          </div>
+          <p id="moduleSummary" class="hidden"></p>
+        </div>
+      </div>
+    </header>
+    <main class="page-content">
+      <section>
+      <p id="status">Fetching...</p>
+      <!-- Does nothing, remove/refactor later? -->
+      <h1 id="hdrName" class="hidden"><span></span><a></a></h1>
+      <!-- Save this into tldDocs? -->
+      <div id="fnProto" class="hidden">
+        <pre><code id="fnProtoCode"></code></pre>
+      </div>
+      <div id="tldDocs" class="hidden"></div>
+      <div id="sectParams" class="hidden">
+        <h2>Parameters</h2>
+        <div id="listParams">
+        </div>
+      </div>
+      <div id="sectFnErrors" class="hidden">
+        <h2>Errors</h2>
+        <div id="fnErrorsAnyError">
+          <p><span class="tok-type">anyerror</span> means the error set is known only at runtime.</p>
+        </div>
+        <div id="tableFnErrors"><dl id="listFnErrors"></dl></div>
+      </div>
+      <div id="sectSearchResults" class="hidden">
+        <h2>Search Results</h2>
+        <ul id="listSearchResults"></ul>
+      </div>
+      <div id="sectSearchNoResults" class="hidden">
+        <h2>No Results Found</h2>
+        <p>Press escape to exit search and then '?' to see more options.</p>
+      </div>
+      <div id="sectFields" class="hidden">
+        <h2>Fields</h2>
+        <div id="listFields">
+        </div>
+      </div>
+      <div id="sectTypes" class="hidden">
+        <h2>Types</h2>
+        <ul id="listTypes" class="columns">
+        </ul>
+      </div>
+      <div id="sectNamespaces" class="hidden">
+        <h2>Namespaces</h2>
+        <ul id="listNamespaces" class="columns">
+        </ul>
+      </div>
+      <div id="sectGlobalVars" class="hidden">
+        <h2>Global Variables</h2>
+        <table>
+          <tbody id="listGlobalVars">
+          </tbody>
+        </table>
+      </div>
+      <div id="sectValues" class="hidden">
+        <h2>Values</h2>
+        <table>
+          <tbody id="listValues">
+          </tbody>
+        </table>
+      </div>
+      <div id="sectFns" class="hidden">
+        <h2>Functions</h2>
+        <dl id="listFns">
+        </dl>
+      </div>
+      <div id="sectErrSets" class="hidden">
+        <h2>Error Sets</h2>
+        <ul id="listErrSets" class="columns">
+        </ul>
+      </div>
+      <div id="sectDocTests" class="hidden">
+        <h2>Example Usage</h2>
+        <pre><code id="docTestsCode"></code></pre>
+      </div>
+      <div id="sectSource" class="hidden">
+        <h2>Source Code</h2>
+        <div class="source-code">
+          <div class="source-line-numbers">
+            <pre><code id="sourceLineNumbers"></code></pre>
+          </div>
+          <div class="source-text">
+            <pre><code id="sourceText"></code></pre>
+          </div>
+        </div>
+      </div>
+      </section>
+    </main>
+    <div id="errors" class="hidden">
+      <h1>Errors</h1>
+      <pre id="errorsText"></pre>
+    </div>
+    <script src="main.js"></script>
+  </body>
+</html>
