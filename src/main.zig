@@ -22,10 +22,6 @@ pub fn main(init: std.process.Init) !void {
 
 fn run(allocator: std.mem.Allocator, io: std.Io, args_source: std.process.Args) !void {
     const options = try parseArgs(allocator, args_source);
-    if (options.help) {
-        printUsage();
-        return;
-    }
 
     const docs_dir = options.docs_dir orelse return;
     const out_dir = options.out_dir orelse docs_dir;
@@ -206,22 +202,4 @@ fn escapeHtml(allocator: std.mem.Allocator, input: []const u8) ![]u8 {
     }
 
     return try list.toOwnedSlice(allocator);
-}
-
-// idk.
-fn printUsage() void {
-    std.debug.print(
-        \\Usage: zaire [options] [optional]
-        \\
-        \\Options:
-        \\
-        \\  --docs          Point to the directory of the generated Zig documentation
-        \\
-        \\Optional Options:
-        \\
-        \\  --title          What to put as the website's <title>
-        \\  --out            Output directory of where Zaire should save it's documentation website
-        \\  --logo           What to set as the logo of the website
-        \\
-    , .{});
 }
