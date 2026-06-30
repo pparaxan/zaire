@@ -1,10 +1,11 @@
 const std = @import("std");
+const zonfig = @import("zonfig");
 const assets = @import("assets");
 
 const placeholder_title = "__ZAIRE_TITLE__";
 
-const Options = struct {
-    docs_dir: ?[]const u8 = null,
+const Config = struct {
+    docs_dir: []const u8 = "src_docs",
     out_dir: ?[]const u8 = null,
     title: []const u8 = "Zaire Documentation",
     logo_path: ?[]const u8 = null,
@@ -20,9 +21,14 @@ pub fn main(init: std.process.Init) !void {
 }
 
 fn run(allocator: std.mem.Allocator, io: std.Io) !void {
+    var result = try zonfig.loadConfig(Config, allocator, .{
+        .name = "zaire",
+    });
+    defer result.deinit();
 
-    const docs_dir = options.docs_dir orelse return;
-    const out_dir = options.out_dir orelse docs_dir;
+    const config = result.value;
+    const docs_dir = config.docs_dir;
+    const out_dir = config.out_dir orelse docs_dir;
     const in_place = std.mem.eql(u8, docs_dir, out_dir);
     const cwd = std.Io.Dir.cwd();
 
@@ -36,7 +42,7 @@ fn run(allocator: std.mem.Allocator, io: std.Io) !void {
         try copyNamedFile(allocator, io, docs_dir, out_dir, "sources.tar");
     }
 
-    const title = try escapeHtml(allocator, options.title);
+    const title = try escapeHtml(allocator, config.title);
     defer allocator.free(title);
 
     const index = try replaceAll(allocator, embeddedFile("index.html"), placeholder_title, title);
@@ -47,7 +53,7 @@ fn run(allocator: std.mem.Allocator, io: std.Io) !void {
     try writeNamedFile(allocator, io, out_dir, "main.css", embeddedFile("main.css"));
     try writeNamedFile(allocator, io, out_dir, "Lexend.woff2", embeddedFile("Lexend.woff2"));
 
-    if (options.logo_path) |logo_path| {
+    if (config.logo_path) |logo_path| {
         const custom_logo = try cwd.readFileAlloc(io, logo_path, allocator, .unlimited);
         defer allocator.free(custom_logo);
         try writeNamedFile(allocator, io, out_dir, "icon.svg", custom_logo);
