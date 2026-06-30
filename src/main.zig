@@ -8,7 +8,6 @@ const Options = struct {
     out_dir: ?[]const u8 = null,
     title: []const u8 = "Zaire Documentation",
     logo_path: ?[]const u8 = null,
-    help: bool = false,
 };
 
 pub fn main(init: std.process.Init) !void {
@@ -17,11 +16,10 @@ pub fn main(init: std.process.Init) !void {
 
     const allocator = gpa.allocator();
 
-    try run(allocator, init.io, init.minimal.args);
+    try run(allocator, init.io);
 }
 
-fn run(allocator: std.mem.Allocator, io: std.Io, args_source: std.process.Args) !void {
-    const options = try parseArgs(allocator, args_source);
+fn run(allocator: std.mem.Allocator, io: std.Io) !void {
 
     const docs_dir = options.docs_dir orelse return;
     const out_dir = options.out_dir orelse docs_dir;
@@ -63,57 +61,6 @@ fn run(allocator: std.mem.Allocator, io: std.Io, args_source: std.process.Args) 
 fn embeddedFile(name: []const u8) []const u8 {
     return assets.get(name) orelse
         @panic("A file from Zaire's is missing from Binder.");
-}
-
-fn parseArgs(allocator: std.mem.Allocator, args_source: std.process.Args) !Options {
-    var args = try std.process.Args.Iterator.initAllocator(args_source, allocator);
-    defer args.deinit();
-
-    _ = args.skip();
-    var options: Options = .{};
-    while (args.next()) |arg_z| {
-        const arg = arg_z[0..arg_z.len];
-
-        if (std.mem.eql(u8, arg, "--help") or std.mem.eql(u8, arg, "-h")) {
-            options.help = true;
-            continue;
-        }
-
-        if (try optionValue(&args, arg, "--out")) |value| {
-            options.out_dir = value;
-            continue;
-        }
-
-        if (try optionValue(&args, arg, "--title")) |value| {
-            options.title = value;
-            continue;
-        }
-
-        if (try optionValue(&args, arg, "--logo")) |value| {
-            options.logo_path = value;
-            continue;
-        }
-
-        options.docs_dir = arg;
-    }
-
-    return options;
-}
-
-fn optionValue(args: *std.process.Args.Iterator, arg: []const u8, name: []const u8) !?[]const u8 {
-
-    if (std.mem.eql(u8, arg, name)) {
-        const value_z = args.next().?;
-        const value = value_z[0..value_z.len];
-        return value;
-    }
-
-    if (std.mem.startsWith(u8, arg, name) and arg.len > name.len and arg[name.len] == '=') {
-        const value = arg[name.len + 1 ..];
-        return value;
-    }
-
-    return null;
 }
 
 fn ensureFileExists(
