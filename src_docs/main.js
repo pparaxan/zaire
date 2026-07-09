@@ -1131,4 +1131,99 @@
         const wasmArray = new Uint8Array(wasm_exports.memory.buffer, ptr, len);
         wasmArray.set(jsArray);
     }
+
+    var currentVersion = null;
+    var isVersionOpen = false;
+
+    // wip code :wiltedflower:
+    function initVersion() {
+        currentVersion = document.querySelector('meta[name="zaire-version"]')?.getAttribute("content") || "master";
+
+        const branchName = document.querySelector('meta[name="zaire-branch"]')?.getAttribute("content") || "master";
+        const isDev = currentVersion === branchName || currentVersion === "master";
+        const deployUrl = document.querySelector('meta[name="zaire-url"]')?.getAttribute("content") || "";
+        const versionBtn = document.getElementById("versionButton");
+        const versionDropdown = document.getElementById("versionDropdown");
+        const versionList = document.getElementById("versionList");
+
+
+        if (!versionBtn) return;
+
+        versionBtn.addEventListener("click", function(e) {
+            e.stopPropagation();
+            isVersionOpen = !isVersionOpen;
+            versionDropdown.classList.toggle("hidden", !isVersionOpen);
+            versionBtn.classList.toggle("active", isVersionOpen);
+        });
+
+        document.addEventListener("click", function() {
+            if (isVersionOpen) {
+                isVersionOpen = false;
+                versionDropdown.classList.add("hidden");
+                versionBtn.classList.remove("active");
+            }
+        });
+
+        if (versionList) {
+            var versionsUrl = "";
+            if (deployUrl) {
+                versionsUrl = deployUrl.replace(/\/+$/, "") + "/versions.json";
+            } else {
+                versionsUrl = isDev ? "versions.json" : "../versions.json";
+            }
+
+            var masterUrl = deployUrl ? deployUrl.replace(/\/+$/, "") + "/" : (isDev ? "." : "..");
+            var versionBaseUrl = deployUrl ? deployUrl.replace(/\/+$/, "") : (isDev ? "." : "..");
+
+            fetch(versionsUrl)
+                .then(function(r) { if (!r.ok) throw new Error(); return r.json(); })
+                .then(function(db) {
+                    renderVersionList(versionList, versionBtn, db, masterUrl, versionBaseUrl);
+                })
+                .catch(function() {
+                    renderVersionList(versionList, versionBtn, null, masterUrl, versionBaseUrl);
+                });
+        }
+    }
+
+    function renderVersionList(versionList, versionBtn, db, masterUrl, versionBaseUrl) {
+        if (versionBtn) {
+            versionBtn.textContent = currentVersion;
+        }
+
+        versionList.innerHTML = "";
+
+        var allVersions = db ? db.versions.slice() : [];
+
+        allVersions.sort(function(a, b) {
+            return compareVersions(b, a);
+        });
+
+        allVersions.forEach(function(v) {
+            var item = document.createElement("a");
+            item.className = "version-item" + (v === currentVersion ? " current" : "");
+            item.href = versionBaseUrl + "/" + v + "/";
+            item.textContent = v;
+            versionList.appendChild(item);
+        });
+
+        var masterItem = document.createElement("a");
+        masterItem.className = "version-item master" + (isDev ? " current" : "");
+        masterItem.href = masterUrl;
+        masterItem.textContent = branchName;
+        versionList.appendChild(masterItem);
+    }
+
+    function compareVersions(a, b) {
+        var va = a.replace(/^v/, "").split(".").map(Number);
+        var vb = b.replace(/^v/, "").split(".").map(Number);
+        for (var i = 0; i < Math.max(va.length, vb.length); i++) {
+            var na = va[i] || 0;
+            var nb = vb[i] || 0;
+            if (na !== nb) return na - nb;
+        }
+        return 0;
+    }
+
+    initVersion();
 })();

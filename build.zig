@@ -4,7 +4,7 @@ pub fn build(b: *std.Build) !void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const libzaire = b.dependency("zonfig", .{});
+    const libzonfig = b.dependency("zonfig", .{});
 
     const binder = try @import("binder").generate(b, .{
         .source_dir = "src_docs",
@@ -24,9 +24,8 @@ pub fn build(b: *std.Build) !void {
         }),
     });
 
-    // 4. Inject modules
     zaire.root_module.addImport("assets", doc_files);
-    zaire.root_module.addImport("zonfig", libzaire.module("zonfig"));
+    zaire.root_module.addImport("zonfig", libzonfig.module("zonfig"));
     b.installArtifact(zaire);
 
     const run_step = b.step("run", "Run the Zaire executable");

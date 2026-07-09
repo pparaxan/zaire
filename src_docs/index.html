@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>__ZAIRE_TITLE__</title>
     <meta name="zaire-title" content="__ZAIRE_TITLE__">
+    <meta name="zaire-version" content="__ZAIRE_VERSION__">
+    <meta name="zaire-url" content="__ZAIRE_DEPLOY_URL__">
+    <meta name="zaire-branch" content="__ZAIRE_BRANCH__">
     <link rel="icon" href="icon.svg">
     <link rel="stylesheet" href="main.css">
     <!-- Disables the Dark Reader extension from automatically applying
@@ -14,17 +17,42 @@
   <body>
     <header class="site-header">
       <div class="utility-bar">
-        <div class="utility-brand">Powered by <a style="color: #f9b64a" href="https://codeberg.org/pparaxan/zaire">Zaire</a></div>
+        <div class="utility-brand">
+          Powered by
+          <a
+            style="color: #f9b64a"
+            href="https://codeberg.org/pparaxan/zaire">
+                Zaire
+          </a>
+        </div>
         <div class="utility-actions">
-          <button id="searchToggle" class="utility-button" type="button" aria-expanded="false" aria-controls="searchPanel">Search</button>
-          <button id="versionButton" class="utility-button" type="button">Version</button>
+          <button
+              id="searchToggle"
+              class="utility-button"
+              type="button"
+              aria-expanded="false"
+              aria-controls="searchPanel">
+              Search
+          </button>
+          <div class="version-container">
+            <button
+                id="versionButton"
+                class="utility-button"
+                type="button"
+                data-version="master">
+                master
+            </button>
+            <div id="versionDropdown" class="version-dropdown hidden">
+              <div id="versionList" class="version-list"></div>
+            </div>
+          </div>
         </div>
       </div>
       <div id="searchPanel" class="search-panel hidden">
         <div class="search-panel-inner">
           <div class="search-panel-spacer" aria-hidden="true"></div>
           <div class="search-panel-field">
-            <input type="search" id="search" autocomplete="off" spellcheck="false" placeholder="Search either the Zig standard library or __ZAIRE_TITLE__'s documentation">
+            <input type="search" id="search" autocomplete="off" spellcheck="false" placeholder="Search either the Zig std library or Zaire Documentation's documentation.">
           </div>
         </div>
       </div>

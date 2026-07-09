@@ -1,7 +1,10 @@
 @font-face {
-  font-family: Lexend;
-  /* The path strategy for Binder is flatten. */
-  src: url(Lexend.woff2)
+    font-family: "Lexend";
+    src:
+      /* The path strategy for Binder is flatten. */
+      url("Lexend.woff2") format("woff2"),
+      /* Fallback to local font path. */
+      url("fonts/Lexend.woff2") format("woff2");
 }
 
 *, *::before, *::after {
@@ -92,12 +95,11 @@ code a {
 }
 
 .utility-bar {
-    /*min-height: 0;*/
     display: flex;
     align-items: center;
-    /*justify-content: space-between;*/
     gap: 1rem;
     padding: 0.35rem 0;
+    position: relative;
 }
 
 .utility-brand {
@@ -185,7 +187,6 @@ code a {
 }
 
 .logo {
-    display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 5.75rem;
@@ -193,7 +194,6 @@ code a {
     border-radius: 1.1rem;
     background: transparent;
     overflow: hidden;
-    flex-shrink: 0;
     grid-row: 1 / span 2;
 }
 
@@ -201,10 +201,6 @@ code a {
     width: 100%;
     height: 100%;
     display: block;
-}
-
-.masthead-main {
-    display: contents;
 }
 
 .nav-row {
@@ -238,10 +234,6 @@ code a {
     gap: 0.35rem;
     flex: 1 1 auto;
     min-width: 0;
-}
-
-#listNav li {
-    display: flex;
 }
 
 #listNav li a {
@@ -306,11 +298,6 @@ section {
     gap: 1.25rem;
 }
 
-section > div,
-section > p {
-    min-width: 0;
-}
-
 #status,
 #tldDocs,
 #fnProto,
@@ -354,10 +341,6 @@ section > p {
     display: none !important;
 }
 
-#sectSource {
-    overflow: hidden;
-}
-
 section h2 {
     font-size: 1.1rem;
     margin: 0 0 1rem;
@@ -398,7 +381,6 @@ section h2 {
 .source-code {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    align-items: stretch;
     gap: 0;
     overflow: auto;
     max-width: 100%;
@@ -448,13 +430,9 @@ dl > div {
 
 td,
 th {
-    /*text-align: unset;*/
     vertical-align: top;
-    /*margin: 0;*/
     padding: 0rem 0.5rem;
     max-width: 20em;
-    /*text-overflow: ellipsis;*/
-    /*overflow-x: hidden;*/
     border-top: 1px solid rgba(255, 255, 255, 0.05);
 }
 
@@ -464,32 +442,14 @@ ul.columns {
     padding-left: 1.2rem;
 }
 
-kbd {
-    color: #111;
-    background: #fafbfc;
-    border-color: #d1d5da;
-    border-bottom-color: #c6cbd1;
-    display: inline-block;
-    padding: 0.3em 0.2em;
-    font: 1.1em monospace;
-    line-height: 0.8em;
-    vertical-align: middle;
-    border: solid 1px;
-    border-radius: 3px;
-    box-shadow: inset 0 -1px 0;
-    cursor: default;
-}
-
 #errors {
     background: #7f1d1d;
     color: #fff;
     position: fixed;
-    /*left: 0;*/
     bottom: 0;
     width: 100%;
     max-height: min(20rem, 50vh);
     padding: 0.75rem 1rem;
-    /*overflow: auto;*/
     border-top: 1px solid #ef4444;
 }
 
@@ -535,16 +495,57 @@ kbd {
     font-weight: bold;
 }
 
+.version-container {
+    position: relative;
+}
+
+.version-dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 10;
+    min-width: 180px;
+    background: var(--panel-soft);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.35rem;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.version-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.version-item {
+    padding: 0.4rem 0.75rem;
+    border-radius: 6px;
+    color: var(--text);
+    text-decoration: none;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: background-color 120ms ease;
+}
+
+.version-item:hover,
+.version-item:focus-visible {
+    background: var(--panel-alt);
+    color: #fff;
+    text-decoration: none;
+}
+
+.version-item.current {
+    /*color: #f9b64a;*/
+    font-weight: 600;
+}
+
 @media (max-width: 720px) {
     .utility-bar,
     .search-panel-inner,
     .masthead,
     .page-content section {
         width: min(100%, calc(100% - 24px));
-    }
-
-    .utility-bar {
-        padding: 0.3rem 0;
     }
 
     .search-panel-inner {
