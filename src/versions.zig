@@ -1,5 +1,4 @@
 const std = @import("std");
-const util = @import("util.zig");
 const config = @import("config.zig");
 
 pub fn updateVersionDatabase(
@@ -27,31 +26,46 @@ pub fn updateVersionDatabase(
     };
 
     if (raw_content) |content| {
+        var versions = std.ArrayList([]const u8).empty;
         defer allocator.free(content);
 
-        const parsed = try std.json.parseFromSlice(
+        var parsed = try std.json.parseFromSlice(
             config.VersionsDatabase,
             allocator,
             content,
             .{ .ignore_unknown_fields = true },
         );
-        if (@hasField(@TypeOf(parsed), "value")) {
-            db = parsed.value;
-            if (!hasVersion(db.versions, version)) {
-                var versions = try std.ArrayList([]const u8).initCapacity(
-                    allocator,
-                    db.versions.len + 1,
-                );
-                for (db.versions) |v| try versions.append(allocator, v);
-                try versions.append(allocator, version);
-                db.versions = try versions.toOwnedSlice(allocator);
-            }
-            db.latest = version;
+        defer parsed.deinit();
+
+        errdefer {
+            for (versions.items) |v| allocator.free(v);
+            versions.deinit(allocator);
         }
+
+        for (parsed.value.versions) |v| {
+            try versions.append(
+                allocator,
+                try allocator.dupe(u8, v),
+            );
+        }
+
+        if (!hasVersion(parsed.value.versions, version)) {
+            try versions.append(
+                allocator,
+                try allocator.dupe(u8, version),
+            );
+        }
+
+        db = .{
+            .latest = try allocator.dupe(u8, version),
+            .versions = try versions.toOwnedSlice(allocator),
+        };
     } else {
-        db = config.VersionsDatabase{
-            .latest = version,
-            .versions = &.{version},
+        db = .{
+            .latest = try allocator.dupe(u8, version),
+            .versions = try allocator.dupe([]const u8, &.{
+                try allocator.dupe(u8, version),
+            }),
         };
     }
 
@@ -76,6 +90,10 @@ pub fn updateVersionDatabase(
         .sub_path = path,
         .data = buf.written(),
     });
+
+    allocator.free(db.latest);
+    for (db.versions) |v| allocator.free(v);
+    allocator.free(db.versions);
 }
 
 fn hasVersion(versions: []const []const u8, needle: []const u8) bool {
