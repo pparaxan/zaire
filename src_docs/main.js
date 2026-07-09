@@ -1178,15 +1178,15 @@
             fetch(versionsUrl)
                 .then(function(r) { if (!r.ok) throw new Error(); return r.json(); })
                 .then(function(db) {
-                    renderVersionList(versionList, versionBtn, db, masterUrl, versionBaseUrl);
+                    renderVersionList(versionList, versionBtn, db, masterUrl, versionBaseUrl, isDev, branchName);
                 })
                 .catch(function() {
-                    renderVersionList(versionList, versionBtn, null, masterUrl, versionBaseUrl);
+                    renderVersionList(versionList, versionBtn, null, masterUrl, versionBaseUrl, isDev, branchName);
                 });
         }
     }
 
-    function renderVersionList(versionList, versionBtn, db, masterUrl, versionBaseUrl) {
+    function renderVersionList(versionList, versionBtn, db, masterUrl, versionBaseUrl, isDev, branchName) {
         if (versionBtn) {
             versionBtn.textContent = currentVersion;
         }
