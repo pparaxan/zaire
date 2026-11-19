@@ -9,8 +9,8 @@
             .hash = "binder-7.0.0-KglZgdhYAABqwEQXAt-AMmF-smIVdJjKh_GQEyD5-Wsr",
         },
         .zonfig = .{
-            .url = "git+https://codeberg.org/pparaxan/zonfig.git#1b808d18c9009ae6f7cf3760494f3e4c30b9d420",
-            .hash = "zonfig-0.2.0-VRegS8Q5AAA1oExA8pzbJvscag--pRdZFRxAqP8MVAYA",
+            .url = "git+https://codeberg.org/pparaxan/zonfig#863c96a3ca8628bf6c59c167bffbe67c9564b370",
+            .hash = "zonfig-0.2.0-VRegS-IqAADkkcb_NC2XdWzzqYB0Y45vLtb5Y9era-VD",
         },
     },
     .paths = .{
