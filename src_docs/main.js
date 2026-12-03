@@ -90,6 +90,7 @@
 
     // names of modules in the same order as wasm
     const moduleList = [];
+    const moduleRoots = new Map();
     const linkTargets = new Map();
 
     var wasm_exports = null;
@@ -140,6 +141,7 @@
         wasm_exports.unpack(ptr, js_array.length);
 
         updateModuleList();
+        for (let index = 0; index < moduleList.length; index++) moduleRootDecl(index);
         rootModuleSummary = getRootModuleSummary();
 
         window.addEventListener('popstate', onPopState, false);
@@ -312,7 +314,7 @@
     }
 
     function renderModule(pkg_index) {
-        const root_decl = wasm_exports.find_module_root(pkg_index);
+        const root_decl = moduleRootDecl(pkg_index);
         return renderDecl(root_decl);
     }
 
@@ -392,7 +394,7 @@
             let prev_decl_it = null;
             while (decl_it != null) {
                 const moduleIndex = moduleList.findIndex((_, index) =>
-                    wasm_exports.find_module_root(index) === decl_it);
+                    moduleRootDecl(index) === decl_it);
                 list.push({
                     name: moduleIndex < 0 ? declIndexName(decl_it) : moduleList[moduleIndex],
                     href: navLinkDeclIndex(decl_it),
@@ -1028,6 +1030,7 @@
 
     function updateModuleList() {
         moduleList.length = 0;
+        moduleRoots.clear();
         linkTargets.clear();
 
         for (let i = 0;; i += 1) {
@@ -1038,9 +1041,27 @@
         }
     }
 
+    function moduleRootDecl(index) {
+        if (moduleRoots.has(index)) return moduleRoots.get(index);
+        const name = moduleList[index];
+        const prefix = name + "/";
+        const files = JSON.parse(document.getElementById("sourceFiles").textContent)
+            .filter(path => path.startsWith(prefix)).sort();
+        // Resolve the configured entry point before generating links. Historical
+        // archives may have an unrelated first file or an older root filename.
+        const configuredRoot = (document.querySelector('meta[name="zaire-root-file"]')?.content || "")
+            .replaceAll("\\", "/").replace(/^(?:\.\/)+/, "");
+        const candidates = [configuredRoot, "root.zig", name + ".zig", "main.zig"].filter(Boolean);
+        const path = candidates.map(file => prefix + file).find(path => files.includes(path)) || files[0];
+        const root = (path && findFileRoot(path)) ?? wasm_exports.find_module_root(index);
+        wasm_exports.set_module_root(index, root);
+        moduleRoots.set(index, root);
+        return root;
+    }
+
     function getRootModuleSummary() {
         if (moduleList.length === 0) return "";
-        const root_decl = wasm_exports.find_module_root(0);
+        const root_decl = moduleRootDecl(0);
         const docs_html = unwrapString(wasm_exports.decl_docs_html(root_decl, false));
         return extractFirstDocLine(docs_html);
     }

@@ -24,7 +24,7 @@ pub fn normal(
     try std.Io.Dir.cwd().createDirPath(io, out_dir);
 
     const module_name = cfg.module_name orelse std.fs.path.basename(cfg.src_dir);
-    try tar.writeSources(allocator, io, cfg.src_dir, out_dir, module_name);
+    try tar.writeSources(allocator, io, cfg.src_dir, out_dir, module_name, cfg.root_file);
     try writeSite(allocator, io, cfg, out_dir, cfg.branch orelse "master");
 
     std.log.info("Zaire has successfully substituted.", .{});
@@ -61,7 +61,7 @@ pub fn release(
     try std.Io.Dir.cwd().createDirPath(io, version_dir);
 
     const module_name = cfg.module_name orelse std.fs.path.basename(cfg.src_dir);
-    try tar.writeSources(allocator, io, cfg.src_dir, version_dir, module_name);
+    try tar.writeSources(allocator, io, cfg.src_dir, version_dir, module_name, cfg.root_file);
     try writeSite(allocator, io, cfg, version_dir, version);
 
     try @import("versions.zig").updateVersionDatabase(allocator, io, deploy_root, version);
@@ -121,6 +121,7 @@ fn writeSite(
         cfg.branch orelse "master",
         source_files,
         std.Io.Timestamp.now(io, .real).toMilliseconds(),
+        cfg.root_file orelse "",
     );
     defer allocator.free(index);
 

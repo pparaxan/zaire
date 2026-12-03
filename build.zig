@@ -28,10 +28,17 @@ pub fn build(b: *std.Build) !void {
         .optimize = .small,
     });
 
+    const autodoc_main = b.createModule(.{
+        .root_source_file = std.Build.LazyPath.zig_lib.path(b, "docs/wasm/main.zig"),
+        .target = wasm_target,
+        .optimize = .small,
+    });
+    autodoc_main.addImport("Walk", modwalk);
+
     const wasm = b.addExecutable(.{
         .name = "main",
         .root_module = b.createModule(.{
-            .root_source_file = std.Build.LazyPath.zig_lib.path(b, "docs/wasm/main.zig"),
+            .root_source_file = b.path("src/autodoc.zig"),
             .target = wasm_target,
             .optimize = .small,
         }),
@@ -40,6 +47,7 @@ pub fn build(b: *std.Build) !void {
     wasm.entry = .disabled;
     wasm.rdynamic = true;
     wasm.root_module.addImport("Walk", modwalk);
+    wasm.root_module.addImport("autodoc_main", autodoc_main);
 
     const wasm_write = b.addWriteFiles();
     _ = wasm_write.addCopyFile(wasm.getEmittedBin(), "main.wasm");

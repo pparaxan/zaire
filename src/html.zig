@@ -10,6 +10,7 @@ pub fn build(
     branch: []const u8,
     source_files: []const u8,
     built_at: i64,
+    root_file: []const u8,
 ) ![]u8 {
     const escaped_title = try escape(allocator, title);
     defer allocator.free(escaped_title);
@@ -58,7 +59,12 @@ pub fn build(
     defer allocator.free(with_files);
     defer allocator.free(timestamp);
 
-    return replaceAll(allocator, with_files, Config.placeholder_built_at, timestamp);
+    const dated = try replaceAll(allocator, with_files, Config.placeholder_built_at, timestamp);
+    defer allocator.free(dated);
+    const escaped_root = try escape(allocator, root_file);
+    defer allocator.free(escaped_root);
+
+    return replaceAll(allocator, dated, Config.placeholder_root_file, escaped_root);
 }
 
 pub fn escape(allocator: std.mem.Allocator, input: []const u8) ![]u8 {

@@ -4,6 +4,7 @@ pub const placeholder_deploy_url = "__ZAIRE_DEPLOY_URL__";
 pub const placeholder_branch = "__ZAIRE_BRANCH__";
 pub const placeholder_source_files = "__ZAIRE_SOURCE_FILES__";
 pub const placeholder_built_at = "__ZAIRE_BUILT_AT__";
+pub const placeholder_root_file = "__ZAIRE_ROOT_FILE__";
 
 /// The default output directory for the generated documentation. Releases are written into
 /// versioned subdirectories here.
@@ -24,6 +25,9 @@ branch: ?[]const u8 = null,
 /// Root directory of the project's Zig source files. These are walked recursively to produce
 /// `sources.tar`.
 src_dir: []const u8 = "src",
+/// Entry-point Zig file, relative to `src_dir` (for example—root.zig).
+/// When `null`, it'll prefer `root.zig`, `<module_name>.zig`, then main.zig.
+root_file: ?[]const u8 = null,
 /// The module name embedded as the tar prefix (and shown in the Autodoc UI as the top-level
 /// package name). It'll default to the basename of `src_dir` when `null`.
 module_name: ?[]const u8 = null,
