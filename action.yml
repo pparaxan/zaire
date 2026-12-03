@@ -1,4 +1,4 @@
-name: Zaire documentation
+name: Zaire Documentation
 description: Alternative UI of Zig's documentation output.
 inputs:
   working-directory:
