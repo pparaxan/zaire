@@ -3,7 +3,7 @@
     "active_line_width": 2,
     "coloring": "indent_aware"
   },
-  "preferred_line_length": 80,
+  "preferred_line_length": 100,
   "soft_wrap": "bounded",
   "file_types": {
     "HTML": ["**/*.svg"]
