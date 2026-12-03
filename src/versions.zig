@@ -1,5 +1,5 @@
 const std = @import("std");
-const config = @import("config.zig");
+const Config = @import("Config.zig");
 
 pub fn updateVersionDatabase(
     allocator: std.mem.Allocator,
@@ -13,7 +13,7 @@ pub fn updateVersionDatabase(
     );
     defer allocator.free(path);
 
-    var db: config.VersionsDatabase = undefined;
+    var db: Config.VersionsDatabase = undefined;
 
     const raw_content = std.Io.Dir.cwd().readFileAlloc(
         io,
@@ -30,7 +30,7 @@ pub fn updateVersionDatabase(
         defer allocator.free(content);
 
         var parsed = try std.json.parseFromSlice(
-            config.VersionsDatabase,
+            Config.VersionsDatabase,
             allocator,
             content,
             .{ .ignore_unknown_fields = true },

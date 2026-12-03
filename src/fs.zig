@@ -1,11 +1,11 @@
 const std = @import("std");
 const util = @import("util.zig");
-const config = @import("config.zig");
+const Config = @import("Config.zig");
 
 pub fn writeStaticAssets(
     allocator: std.mem.Allocator,
     io: std.Io,
-    cfg: config.Config,
+    cfg: Config,
     out_dir: []const u8,
 ) !void {
     const cwd = std.Io.Dir.cwd();
@@ -57,29 +57,6 @@ pub fn writeStaticAssets(
     }
 }
 
-pub fn ensureFileExists(
-    allocator: std.mem.Allocator,
-    io: std.Io,
-    dir_path: []const u8,
-    file_name: []const u8,
-) !void {
-    const full_path = try std.Io.Dir.path.join(
-        allocator,
-        &.{ dir_path, file_name },
-    );
-    defer allocator.free(full_path);
-
-    const file = std.Io.Dir.cwd().openFile(
-        io,
-        full_path,
-        .{},
-    ) catch |err| switch (err) {
-        error.FileNotFound => return,
-        else => return err,
-    };
-    file.close(io);
-}
-
 pub fn copyNamedFile(
     allocator: std.mem.Allocator,
     io: std.Io,
@@ -89,7 +66,10 @@ pub fn copyNamedFile(
 ) !void {
     const source_path = try std.Io.Dir.path.join(
         allocator,
-        &.{ source_dir, file_name },
+        &.{
+            source_dir,
+            file_name,
+        },
     );
     defer allocator.free(source_path);
 
@@ -121,4 +101,44 @@ pub fn writeNamedFile(
         .sub_path = output_path,
         .data = data,
     });
+}
+
+pub fn sourceFilesJson(
+    allocator: std.mem.Allocator,
+    io: std.Io,
+    out_dir: []const u8,
+) ![]u8 {
+    const source_path = try std.fs.path.join(allocator, &.{ out_dir, "sources.tar" });
+    const sources = try std.Io.Dir.cwd().readFileAlloc(io, source_path, allocator, .unlimited);
+
+    defer allocator.free(source_path);
+    defer allocator.free(sources);
+
+    var names: std.ArrayList([]const u8) = .empty;
+    defer {
+        for (names.items) |name| allocator.free(name);
+        names.deinit(allocator);
+    }
+
+    var reader: std.Io.Reader = .fixed(sources);
+    var name_buffer: [4096]u8 = undefined;
+    var link_buffer: [4096]u8 = undefined;
+    var iterator: std.tar.Iterator = .init(&reader, .{
+        .file_name_buffer = &name_buffer,
+        .link_name_buffer = &link_buffer,
+    });
+
+    while (try iterator.next()) |entry| {
+        if (entry.kind == .file and std.mem.endsWith(u8, entry.name, ".zig")) {
+            const name = try allocator.dupe(u8, entry.name);
+            errdefer allocator.free(name);
+            try names.append(allocator, name);
+        }
+    }
+
+    var json: std.Io.Writer.Allocating = .init(allocator);
+    defer json.deinit();
+
+    try std.json.Stringify.value(names.items, .{}, &json.writer);
+    return allocator.dupe(u8, json.written());
 }

@@ -2,7 +2,7 @@
     .name = .zaire,
     .version = "0.3.0",
     .fingerprint = 0x910de1195c5cd3b5,
-    .minimum_zig_version = "0.16.0",
+    .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .binder = .{
             .url = "git+https://codeberg.org/pparaxan/binder#9c147a57801c3a4f3481ccb771ce16d83db2a544",

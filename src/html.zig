@@ -1,6 +1,6 @@
 const std = @import("std");
 const util = @import("util.zig");
-const config = @import("config.zig");
+const Config = @import("Config.zig");
 
 pub fn build(
     allocator: std.mem.Allocator,
@@ -8,6 +8,8 @@ pub fn build(
     version: []const u8,
     deploy_url: []const u8,
     branch: []const u8,
+    source_files: []const u8,
+    built_at: i64,
 ) ![]u8 {
     const escaped_title = try escape(allocator, title);
     defer allocator.free(escaped_title);
@@ -15,7 +17,7 @@ pub fn build(
     const result = try replaceAll(
         allocator,
         util.embeddedFile("index.html"),
-        config.placeholder_title,
+        Config.placeholder_title,
         escaped_title,
     );
     defer allocator.free(result);
@@ -23,7 +25,7 @@ pub fn build(
     const versioned = try replaceAll(
         allocator,
         result,
-        config.placeholder_version,
+        Config.placeholder_version,
         version,
     );
     defer allocator.free(versioned);
@@ -31,7 +33,7 @@ pub fn build(
     const deployed = try replaceAll(
         allocator,
         versioned,
-        config.placeholder_deploy_url,
+        Config.placeholder_deploy_url,
         deploy_url,
     );
     defer allocator.free(deployed);
@@ -39,11 +41,24 @@ pub fn build(
     const defacto_branch = try replaceAll(
         allocator,
         deployed,
-        config.placeholder_branch,
+        Config.placeholder_branch,
         branch,
     );
+    defer allocator.free(defacto_branch);
 
-    return defacto_branch;
+    const escaped_files = try replaceAll(allocator, source_files, "<", "\\u003c");
+    const with_files = try replaceAll(
+        allocator,
+        defacto_branch,
+        Config.placeholder_source_files,
+        escaped_files,
+    );
+    const timestamp = try std.fmt.allocPrint(allocator, "{d}", .{built_at});
+    defer allocator.free(escaped_files);
+    defer allocator.free(with_files);
+    defer allocator.free(timestamp);
+
+    return replaceAll(allocator, with_files, Config.placeholder_built_at, timestamp);
 }
 
 pub fn escape(allocator: std.mem.Allocator, input: []const u8) ![]u8 {

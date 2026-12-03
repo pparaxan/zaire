@@ -1,0 +1,51 @@
+name: Zaire documentation
+description: Alternative UI of Zig's documentation output.
+inputs:
+  working-directory:
+    description: Project directory containing `zaire.zon`, relative to the workspace.
+    required: false
+    default: '.'
+  output-directory:
+    description: Documentation output directory, relative to the project directory.
+    required: false
+    default: docs
+  mode:
+    description: 'normal/commit updates branch docs; release generates a fixed version of the docs'
+    required: false
+    default: normal
+  site:
+    description: Published site URL. Restore its version index and sources.tar archives, then rebuild old pages with current assets.
+    required: false
+    default: ''
+  zig-version:
+    description: Zig version to install. Leave empty to use the zig executable already on the runner.
+    required: false
+    default: ''
+  zig-download-base:
+    description: Zig download mirror, with version subdirectories containing official-style tar.xz archives.
+    required: false
+    default: https://zig.squirl.dev/download
+  zig:
+    description: Existing Zig executable to use when zig-version is empty.
+    required: false
+    default: zig
+outputs:
+  directory:
+    description: Absolute directory containing the complete generated site.
+    value: ${{ steps.generate.outputs.directory }}
+runs:
+  using: composite
+  steps:
+    - name: Set up Zig (if needed), restore prev. versions, and generate the documentation
+      id: generate
+      shell: sh
+      env:
+        ZAIRE_ACTION_PATH: ${{ github.action_path }}
+        ZAIRE_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        ZAIRE_OUTPUT_DIRECTORY: ${{ inputs.output-directory }}
+        ZAIRE_MODE: ${{ inputs.mode }}
+        ZAIRE_SITE: ${{ inputs.site }}
+        ZAIRE_ZIG_VERSION: ${{ inputs.zig-version }}
+        ZAIRE_ZIG_DOWNLOAD_BASE: ${{ inputs.zig-download-base }}
+        ZAIRE_ZIG: ${{ inputs.zig }}
+      run: sh "$ZAIRE_ACTION_PATH/scripts/action.sh"

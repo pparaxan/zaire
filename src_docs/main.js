@@ -20,7 +20,6 @@
     const domFnErrorsAnyError = document.getElementById("fnErrorsAnyError");
     const domFnProto = document.getElementById("fnProto");
     const domFnProtoCode = document.getElementById("fnProtoCode");
-    const domHdrName = document.getElementById("hdrName");
     const domListErrSets = document.getElementById("listErrSets");
     const domListFields = document.getElementById("listFields");
     const domListParams = document.getElementById("listParams");
@@ -32,7 +31,6 @@
     const domListSearchResults = document.getElementById("listSearchResults");
     const domListTypes = document.getElementById("listTypes");
     const domListValues = document.getElementById("listValues");
-    const domModuleSummary = document.getElementById("moduleSummary");
     const domSearch = document.getElementById("search");
     const domSearchPanel = document.getElementById("searchPanel");
     const domSearchToggle = document.getElementById("searchToggle");
@@ -59,6 +57,11 @@
     const domErrors = document.getElementById("errors");
     const domErrorsText = document.getElementById("errorsText");
 
+    if (location.protocol !== "http:" && location.protocol !== "https:") {
+        domStatus.textContent = "Serve this documentation over HTTP(S) to view it.";
+        return;
+    }
+
     var searchTimer = null;
     var isSearchOpen = false;
     var rootModuleSummary = "";
@@ -70,6 +73,7 @@
         // 0 = home
         // 1 = decl (decl)
         // 2 = source (path)
+        // 3 = file documentation (both path and [root] decl)
         tag: 0,
         // unsigned int: decl index
         decl: null,
@@ -86,67 +90,75 @@
 
     // names of modules in the same order as wasm
     const moduleList = [];
+    const linkTargets = new Map();
 
-    let wasm_promise = fetch("main.wasm");
-    let sources_promise = fetch("sources.tar").then(function(response) {
-        if (!response.ok) throw new Error("unable to download sources");
-        return response.arrayBuffer();
-    });
     var wasm_exports = null;
 
     const text_decoder = new TextDecoder();
     const text_encoder = new TextEncoder();
 
-    WebAssembly.instantiateStreaming(wasm_promise, {
-        js: {
-            log: function(level, ptr, len) {
-                const msg = decodeString(ptr, len);
-                switch (level) {
-                    case LOG_err:
-                        console.error(msg);
-                        domErrorsText.textContent += msg + "\n";
-                        domErrors.classList.remove("hidden");
-                        break;
-                    case LOG_warn:
-                        console.warn(msg);
-                        break;
-                    case LOG_info:
-                        console.info(msg);
-                        break;
-                    case LOG_debug:
-                        console.debug(msg);
-                        break;
-                }
+    async function loadAssets() {
+        return Promise.all(["main.wasm", "sources.tar"].map(async function(path) {
+            const response = await fetch(path);
+            if (!response.ok) throw new Error("Unable to download " + path + " (HTTP " + response.status + ")");
+            return response.arrayBuffer();
+        }));
+    }
+
+    loadAssets().then(async function([wasmBytes, sources]) {
+        // Byte instantiation also supports hosts that omit the application/wasm MIME type.
+        const obj = await WebAssembly.instantiate(wasmBytes, {
+            js: {
+                log: function(level, ptr, len) {
+                    const msg = decodeString(ptr, len);
+                    switch (level) {
+                        case LOG_err:
+                            console.error(msg);
+                            domErrorsText.textContent += msg + "\n";
+                            domErrors.classList.remove("hidden");
+                            break;
+                        case LOG_warn:
+                            console.warn(msg);
+                            break;
+                        case LOG_info:
+                            console.info(msg);
+                            break;
+                        case LOG_debug:
+                            console.debug(msg);
+                            break;
+                    }
+                },
             },
-        },
-    }).then(function(obj) {
+        });
         wasm_exports = obj.instance.exports;
         window.wasm = obj; // for debugging
 
-        sources_promise.then(function(buffer) {
-            const js_array = new Uint8Array(buffer);
-            const ptr = wasm_exports.alloc(js_array.length);
-            const wasm_array = new Uint8Array(wasm_exports.memory.buffer, ptr, js_array.length);
-            wasm_array.set(js_array);
-            wasm_exports.unpack(ptr, js_array.length);
+        const js_array = new Uint8Array(sources);
+        const ptr = wasm_exports.alloc(js_array.length);
+        const wasm_array = new Uint8Array(wasm_exports.memory.buffer, ptr, js_array.length);
+        wasm_array.set(js_array);
+        wasm_exports.unpack(ptr, js_array.length);
 
-            updateModuleList();
-            rootModuleSummary = getRootModuleSummary();
+        updateModuleList();
+        rootModuleSummary = getRootModuleSummary();
 
-            window.addEventListener('popstate', onPopState, false);
-            domSearch.addEventListener('keydown', onSearchKeyDown, false);
-            domSearch.addEventListener('input', onSearchChange, false);
-            domSearchToggle.addEventListener('click', onSearchToggleClick, false);
-            window.addEventListener('keydown', onWindowKeyDown, false);
-            onHashChange(null);
-            if (domSearch.value) {
-                // user started typing a search query while the page was loading
-                curSearchIndex = -1;
-                isSearchOpen = true;
-                syncSearchVisibility();
-                startAsyncSearch();
-            }
-        });
+        window.addEventListener('popstate', onPopState, false);
+        domSearch.addEventListener('keydown', onSearchKeyDown, false);
+        domSearch.addEventListener('input', onSearchChange, false);
+        domSearchToggle.addEventListener('click', onSearchToggleClick, false);
+        window.addEventListener('keydown', onWindowKeyDown, false);
+        onHashChange(null);
+        if (domSearch.value) {
+            // user started typing a search query while the page was loading
+            curSearchIndex = -1;
+            isSearchOpen = true;
+            syncSearchVisibility();
+            startAsyncSearch();
+        }
+    }).catch(function(error) {
+        domStatus.textContent = "Unable to load documentation: " + error.message;
+        domStatus.classList.remove("hidden");
+        console.error(error);
     });
 
     function renderTitle() {
@@ -163,9 +175,76 @@
     }
 
     function render() {
+        renderContent();
+        validateInternalLinks();
+        updateSidebar();
+    }
+
+    function validateInternalLinks() {
+        for (const link of document.querySelectorAll('.page-content a[href^="#"], .page-content a[data-unresolved-target]')) {
+            const href = link.getAttribute("href") || link.dataset.unresolvedTarget;
+            if (!linkTargets.has(href)) {
+                let available = false;
+                try {
+                    const target = decodeURIComponent(href.slice(1).split("?")[0]);
+                    if (!target || document.getElementById(target)) available = true;
+                    else if (target.startsWith("src/")) available = findFileRoot(target.slice(4)) != null;
+                    else if (target.startsWith("file/")) available = findFileRoot(target.slice(5)) != null;
+                    else available = findDecl(target) != null;
+                } catch {
+                    available = false;
+                }
+                linkTargets.set(href, available);
+            }
+            if (linkTargets.get(href)) {
+                link.setAttribute("href", href);
+                link.removeAttribute("aria-disabled");
+                delete link.dataset.unresolvedTarget;
+            } else {
+                link.dataset.unresolvedTarget = href;
+                link.removeAttribute("href");
+                link.setAttribute("aria-disabled", "true");
+            }
+        }
+    }
+
+    function updateSidebar() {
+        const sections = [domSectParams, domSectFnErrors, domSectFields,
+            domSectTypes, domSectNamespaces, domSectGlobalVars, domSectValues,
+            domSectFns, domSectErrSets, domSectDocTests, domSectSource];
+        const links = document.getElementById("sectionLinks");
+        links.replaceChildren();
+        for (const section of sections) {
+            if (section.classList.contains("hidden")) continue;
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = section.querySelector("h2").textContent;
+            button.addEventListener("click", function() {
+                section.scrollIntoView({ block: "start" });
+                section.setAttribute("tabindex", "-1");
+                section.focus({ preventScroll: true });
+            });
+            links.appendChild(button);
+        }
+        document.getElementById("itemNavigation").classList.toggle("hidden", !links.children.length);
+        const activePath = curNav.path || (curNav.decl != null
+            ? unwrapString(wasm_exports.decl_file_path(curNav.decl)) : "");
+        for (const link of document.querySelectorAll("#projectFiles a")) {
+            if (link.dataset.path === activePath) {
+                link.setAttribute("aria-current", "page");
+                let parent = link.parentElement;
+                while (parent && parent.id !== "projectFiles") {
+                    if (parent.tagName === "DETAILS") parent.open = true;
+                    parent = parent.parentElement;
+                }
+            } else link.removeAttribute("aria-current");
+        }
+    }
+
+    function renderContent() {
+        document.getElementById("homeTitle").classList.add("hidden");
         domFnErrorsAnyError.classList.add("hidden");
         domFnProto.classList.add("hidden");
-        domHdrName.classList.add("hidden");
         domSectErrSets.classList.add("hidden");
         domSectDocTests.classList.add("hidden");
         domSectFields.classList.add("hidden");
@@ -186,7 +265,6 @@
         curNav.viewSourceHash = null;
 
         renderTitle();
-        renderModuleSummary();
 
         if (curNavSearch !== "") {
             renderSearch();
@@ -207,6 +285,10 @@
                 break;
             case 2:
                 return renderSource(curNav.path);
+            case 3:
+                if (curNav.decl == null) renderNotFound();
+                else renderDecl(curNav.decl);
+                break;
             default:
                 throw new Error("invalid navigation state");
         }
@@ -220,7 +302,13 @@
             domStatus.classList.remove("hidden");
             return;
         }
-        return renderModule(0);
+        renderModule(0);
+        domSectNav.classList.add("hidden");
+        const heading = document.getElementById("homeTitle");
+        heading.textContent = rootModuleSummary || siteTitle;
+        heading.classList.remove("hidden");
+        const first = domTldDocs.querySelector("p");
+        if (first && normalizeWhitespace(first.textContent) === rootModuleSummary) first.remove();
     }
 
     function renderModule(pkg_index) {
@@ -261,6 +349,7 @@
         renderNavFancy(decl_index, [{
             name: "[src]",
             href: location.hash,
+            sourceMarker: true,
         }]);
 
         domSourceLineNumbers.innerHTML = declLineNumbersHtml(decl_index);
@@ -273,31 +362,19 @@
     function renderDeclHeading(decl_index) {
         curNav.viewSourceHash = "#src/" + unwrapString(wasm_exports.decl_file_path(decl_index));
 
-        const hdrNameSpan = domHdrName.children[0];
-        const srcLink = domHdrName.children[1];
-        hdrNameSpan.innerText = unwrapString(wasm_exports.decl_category_name(decl_index));
-        srcLink.setAttribute('href', curNav.viewSourceHash);
-        domHdrName.classList.remove("hidden");
-
         renderTopLevelDocs(decl_index);
     }
 
     function renderTopLevelDocs(decl_index) {
-        const tld_docs_html = unwrapString(wasm_exports.decl_docs_html(decl_index, false));
+        const tld_docs_html = cleanDocHtml(unwrapString(wasm_exports.decl_docs_html(decl_index, false)));
         if (tld_docs_html.length > 0) {
             domTldDocs.innerHTML = tld_docs_html;
             domTldDocs.classList.remove("hidden");
         }
     }
 
-    function renderModuleSummary() {
-        const summary = rootModuleSummary || siteTitle;
-        domModuleSummary.textContent = summary;
-        domModuleSummary.classList.toggle("hidden", summary.length === 0);
-    }
-
     function syncSourceLink() {
-        const hasSourceLink = curNav.viewSourceHash != null;
+        const hasSourceLink = curNav.tag !== 0 && curNav.viewSourceHash != null;
         domSourceLink.classList.toggle("hidden", !hasSourceLink);
         if (hasSourceLink) {
             domSourceLink.setAttribute("href", curNav.viewSourceHash);
@@ -314,8 +391,10 @@
             let decl_it = cur_nav_decl;
             let prev_decl_it = null;
             while (decl_it != null) {
+                const moduleIndex = moduleList.findIndex((_, index) =>
+                    wasm_exports.find_module_root(index) === decl_it);
                 list.push({
-                    name: declIndexName(decl_it),
+                    name: moduleIndex < 0 ? declIndexName(decl_it) : moduleList[moduleIndex],
                     href: navLinkDeclIndex(decl_it),
                 });
                 prev_decl_it = decl_it;
@@ -345,6 +424,7 @@
         for (let i = 0; i < list.length; i += 1) {
             const liDom = domListNav.children[i];
             const aDom = liDom.children[0];
+            liDom.classList.toggle("source-marker", list[i].sourceMarker === true);
             aDom.textContent = list[i].name;
             aDom.setAttribute('href', list[i].href);
             if (i + 1 == list.length) {
@@ -371,14 +451,19 @@
     }
 
     function resizeDomList(listDom, desiredLen, templateHtml) {
-        // add the missing dom entries
-        var i;
-        for (i = listDom.childElementCount; i < desiredLen; i += 1) {
-            listDom.insertAdjacentHTML('beforeend', templateHtml);
+        const missing = desiredLen - listDom.childElementCount;
+        if (missing > 0) {
+            // Parse once and attach new rows together, including multi-element rows.
+            const template = document.createElement("template");
+            template.innerHTML = templateHtml;
+            const fragment = document.createDocumentFragment();
+            for (let i = 0; i < missing; i += 1) {
+                fragment.append(template.content.cloneNode(true));
+            }
+            listDom.append(fragment);
         }
-        // remove extra dom entries
         while (desiredLen < listDom.childElementCount) {
-            listDom.removeChild(listDom.lastChild);
+            listDom.lastElementChild.remove();
         }
     }
 
@@ -391,6 +476,7 @@
     }
 
     function renderErrorSet(base_decl, errorSetList) {
+        if (errorSetList != null && errorSetList.length === 0) return;
         if (errorSetList == null) {
             domFnErrorsAnyError.classList.remove("hidden");
         } else {
@@ -412,7 +498,7 @@
             resizeDomList(domListParams, params.length, '<div></div>');
             for (let i = 0; i < params.length; i += 1) {
                 const divDom = domListParams.children[i];
-                divDom.innerHTML = unwrapString(wasm_exports.decl_param_html(decl_index, params[i]));
+                divDom.innerHTML = cleanDocHtml(unwrapString(wasm_exports.decl_param_html(decl_index, params[i])));
             }
             domSectParams.classList.remove("hidden");
         }
@@ -550,43 +636,9 @@
         varsList.sort(byDeclIndexName);
         valsList.sort(byDeclIndexName2);
 
-        if (typesList.length !== 0) {
-            resizeDomList(domListTypes, typesList.length, '<li><a href="#"></a></li>');
-            for (let i = 0; i < typesList.length; i += 1) {
-                const liDom = domListTypes.children[i];
-                const aDom = liDom.children[0];
-                const original_decl = typesList[i].original;
-                const decl = typesList[i].member;
-                aDom.textContent = declIndexName(original_decl);
-                aDom.setAttribute('href', navLinkDeclIndex(decl));
-            }
-            domSectTypes.classList.remove("hidden");
-        }
-        if (namespacesList.length !== 0) {
-            resizeDomList(domListNamespaces, namespacesList.length, '<li><a href="#"></a></li>');
-            for (let i = 0; i < namespacesList.length; i += 1) {
-                const liDom = domListNamespaces.children[i];
-                const aDom = liDom.children[0];
-                const original_decl = namespacesList[i].original;
-                const decl = namespacesList[i].member;
-                aDom.textContent = declIndexName(original_decl);
-                aDom.setAttribute('href', navLinkDeclIndex(decl));
-            }
-            domSectNamespaces.classList.remove("hidden");
-        }
-
-        if (errSetsList.length !== 0) {
-            resizeDomList(domListErrSets, errSetsList.length, '<li><a href="#"></a></li>');
-            for (let i = 0; i < errSetsList.length; i += 1) {
-                const liDom = domListErrSets.children[i];
-                const aDom = liDom.children[0];
-                const original_decl = errSetsList[i].original;
-                const decl = errSetsList[i].member;
-                aDom.textContent = declIndexName(original_decl);
-                aDom.setAttribute('href', navLinkDeclIndex(decl));
-            }
-            domSectErrSets.classList.remove("hidden");
-        }
+        renderDeclarationList(domListTypes, domSectTypes, typesList);
+        renderDeclarationList(domListNamespaces, domSectNamespaces, namespacesList);
+        renderDeclarationList(domListErrSets, domSectErrSets, errSetsList);
 
         if (fnsList.length !== 0) {
             resizeDomList(domListFns, fnsList.length,
@@ -609,7 +661,7 @@
             resizeDomList(domListFields, fields.length, '<div></div>');
             for (let i = 0; i < fields.length; i += 1) {
                 const divDom = domListFields.children[i];
-                divDom.innerHTML = unwrapString(wasm_exports.decl_field_html(base_decl, fields[i]));
+                divDom.innerHTML = cleanDocHtml(unwrapString(wasm_exports.decl_field_html(base_decl, fields[i])));
             }
             domSectFields.classList.remove("hidden");
         }
@@ -657,6 +709,19 @@
         }
     }
 
+    function renderDeclarationList(list, section, declarations) {
+        if (declarations.length === 0) return;
+        resizeDomList(list, declarations.length, '<li><a href="#"></a><div></div></li>');
+        for (let i = 0; i < declarations.length; i += 1) {
+            const { original, member } = declarations[i];
+            const row = list.children[i];
+            row.children[0].textContent = declIndexName(original);
+            row.children[0].setAttribute("href", navLinkDeclIndex(member));
+            row.children[1].innerHTML = declDocsHtmlShort(member);
+        }
+        section.classList.remove("hidden");
+    }
+
     function renderNamespacePage(decl_index) {
         renderNav(decl_index);
         renderDeclHeading(decl_index);
@@ -698,6 +763,10 @@
                 if (source_mode) {
                     curNav.tag = 2;
                     curNav.path = nonSearchPart.substring(4);
+                } else if (nonSearchPart.startsWith("file/")) {
+                    curNav.tag = 3;
+                    curNav.path = nonSearchPart.substring(5);
+                    curNav.decl = findFileRoot(curNav.path);
                 } else {
                     curNav.tag = 1;
                     curNav.decl = findDecl(nonSearchPart);
@@ -902,7 +971,7 @@
 
     function startAsyncSearch() {
         clearAsyncSearch();
-        searchTimer = setTimeout(startSearch, 10);
+        searchTimer = setTimeout(startSearch, 100);
     }
 
     function computeSearchHash() {
@@ -949,22 +1018,23 @@
     }
 
     function renderSearchCursor() {
-        for (let i = 0; i < domListSearchResults.children.length; i += 1) {
-            var liDom = domListSearchResults.children[i];
-            if (curSearchIndex === i) {
-                liDom.classList.add("selected");
-            } else {
-                liDom.classList.remove("selected");
-            }
+        const previous = domListSearchResults.querySelector(".selected");
+        const selected = domListSearchResults.children[curSearchIndex];
+        if (previous !== selected) {
+            previous?.classList.remove("selected");
+            selected?.classList.add("selected");
         }
     }
 
     function updateModuleList() {
         moduleList.length = 0;
+        linkTargets.clear();
+
         for (let i = 0;; i += 1) {
             const name = unwrapString(wasm_exports.module_name(i));
             if (name.length == 0) break;
             moduleList.push(name);
+
         }
     }
 
@@ -1005,6 +1075,126 @@
         return operatorCompare(a_name, b_name);
     }
 
+    function compactSignature(html) {
+        const container = document.createElement("div");
+        container.innerHTML = html;
+        const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        let text = "";
+        const protectedCharacters = [];
+        while (walker.nextNode()) {
+            const node = walker.currentNode;
+            nodes.push({ node, start: text.length, length: node.data.length });
+            const protectedText = node.parentElement.closest(".tok-str, .tok-comment") != null;
+            for (let i = 0; i < node.data.length; i++) protectedCharacters.push(protectedText);
+            text += node.data;
+        }
+        const removed = new Set();
+        for (let i = 0; i < text.length; i++) {
+            if (text[i] !== "," || protectedCharacters[i]) continue;
+            let next = i + 1;
+            while (/\s/.test(text[next] || "") && next < text.length) next++;
+            if (text[next] === ")" && !protectedCharacters[next]) removed.add(i);
+        }
+        for (let i = 0; i < text.length; i++) {
+            if (protectedCharacters[i] || !/\s/.test(text[i])) continue;
+            let previous = i - 1;
+            let next = i + 1;
+            while (previous >= 0 && removed.has(previous)) previous--;
+            while (next < text.length && (removed.has(next) || /\s/.test(text[next]))) next++;
+            if (text[previous] === "(" || text[next] === ")" || /\s/.test(text[previous] || "")) removed.add(i);
+        }
+        for (const { node, start, length } of nodes) {
+            node.data = Array.from({ length }, (_, offset) => {
+                const index = start + offset;
+                if (removed.has(index)) return "";
+                return !protectedCharacters[index] && /\s/.test(text[index]) ? " " : text[index];
+            }).join("");
+        }
+        return container.innerHTML;
+    }
+
+    // This is really for [XZLS]: https://github.com/pparaxan/xzls
+    function cleanDocHtml(html) {
+        const container = document.createElement("div");
+        container.innerHTML = html;
+        for (const paragraph of container.querySelectorAll("p, li, dd")) {
+            if (paragraph.closest("pre")) continue;
+            const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
+            const nodes = [];
+            let text = "";
+            while (walker.nextNode()) {
+                nodes.push({ node: walker.currentNode, start: text.length });
+                text += walker.currentNode.data;
+            }
+            const matches = Array.from(text.matchAll(/^\s*\[release\]:[^\n]*/gm));
+            for (const match of matches.reverse()) {
+                const start = match.index;
+                const end = start + match[0].length;
+                const first = nodes.findLast(item => item.start <= start);
+                const last = nodes.findLast(item => item.start < end);
+                if (!first || !last) continue;
+                const range = document.createRange();
+                range.setStart(first.node, start - first.start);
+                range.setEnd(last.node, end - last.start);
+                range.deleteContents();
+            }
+            if (!paragraph.textContent.trim() && !paragraph.querySelector("img")) paragraph.remove();
+        }
+        return container.innerHTML;
+    }
+
+    function initializeProjectUi() {
+        const timestamp = document.querySelector('meta[name="zaire-built-at"]')?.content;
+        const date = new Date(Number(timestamp || NaN));
+        const time = document.getElementById("buildDate");
+        if (!Number.isNaN(date.getTime())) {
+            time.dateTime = date.toISOString();
+            time.textContent = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(date);
+            time.title = date.toLocaleString();
+        } else {
+            time.parentElement.classList.add("hidden");
+        }
+        const root = new Map();
+        const files = JSON.parse(document.getElementById("sourceFiles").textContent);
+        for (const file of files) {
+            const segments = file.split("/");
+            let directory = root;
+            segments.forEach((segment, index) => {
+                if (index === segments.length - 1) directory.set(segment, file);
+                else {
+                    if (!directory.has(segment)) directory.set(segment, new Map());
+                    directory = directory.get(segment);
+                }
+            });
+        }
+        function renderDirectory(directory, depth) {
+            const list = document.createElement("ul");
+            const entries = Array.from(directory).sort(([a, av], [b, bv]) =>
+                (typeof av === "string") - (typeof bv === "string") || a.localeCompare(b));
+            for (const [name, value] of entries) {
+                const item = document.createElement("li");
+                if (typeof value === "string") {
+                    const link = document.createElement("a");
+                    link.textContent = name;
+                    link.href = "#file/" + value;
+                    link.dataset.path = value;
+                    item.appendChild(link);
+                } else {
+                    const details = document.createElement("details");
+                    details.open = depth === 0 && !window.matchMedia("(max-width: 640px)").matches;
+                    const summary = document.createElement("summary");
+                    summary.textContent = name + "/";
+                    details.append(summary, renderDirectory(value, depth + 1));
+                    item.appendChild(details);
+                }
+                list.appendChild(item);
+            }
+            return list;
+        }
+        document.getElementById("projectFiles").replaceChildren(renderDirectory(root, 0));
+    }
+
     function decodeString(ptr, len) {
         if (len === 0) return "";
         return text_decoder.decode(new Uint8Array(wasm_exports.memory.buffer, ptr, len));
@@ -1021,7 +1211,7 @@
     }
 
     function declDocsHtmlShort(decl_index) {
-        return unwrapString(wasm_exports.decl_docs_html(decl_index, true));
+        return cleanDocHtml(unwrapString(wasm_exports.decl_docs_html(decl_index, true)));
     }
 
     function fullyQualifiedName(decl_index) {
@@ -1045,7 +1235,7 @@
     }
 
     function fnProtoHtml(decl_index, linkify_fn_name) {
-        return unwrapString(wasm_exports.decl_fn_proto_html(decl_index, linkify_fn_name));
+        return compactSignature(unwrapString(wasm_exports.decl_fn_proto_html(decl_index, linkify_fn_name)));
     }
 
     function setQueryString(s) {
@@ -1135,7 +1325,6 @@
     var currentVersion = null;
     var isVersionOpen = false;
 
-    // wip code :wiltedflower:
     function initVersion() {
         currentVersion = document.querySelector('meta[name="zaire-version"]')?.getAttribute("content") || "master";
 
@@ -1154,6 +1343,7 @@
             isVersionOpen = !isVersionOpen;
             versionDropdown.classList.toggle("hidden", !isVersionOpen);
             versionBtn.classList.toggle("active", isVersionOpen);
+            versionBtn.setAttribute("aria-expanded", String(isVersionOpen));
         });
 
         document.addEventListener("click", function() {
@@ -1161,6 +1351,7 @@
                 isVersionOpen = false;
                 versionDropdown.classList.add("hidden");
                 versionBtn.classList.remove("active");
+                versionBtn.setAttribute("aria-expanded", "false");
             }
         });
 
@@ -1225,5 +1416,11 @@
         return 0;
     }
 
+    document.querySelector(".skip-link").addEventListener("click", function(event) {
+        event.preventDefault();
+        document.getElementById("docsContent").focus();
+    });
+
+    initializeProjectUi();
     initVersion();
 })();
