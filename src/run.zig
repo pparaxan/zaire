@@ -92,7 +92,7 @@ pub fn refreshVersion(
     defer allocator.free(version_dir);
 
     try writeSite(allocator, io, cfg, version_dir, version);
-    std.log.info("Rebuilt documentation for v{s} from sources.tar.", .{version});
+    std.log.info("Rebuilt documentation for {s}.", .{version});
 }
 
 fn writeSite(
