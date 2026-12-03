@@ -1,5 +1,8 @@
 name: Zaire Documentation
 description: Alternative UI of Zig's documentation output.
+branding:
+  icon: book-open
+  color: yellow
 inputs:
   working-directory:
     description: Project directory containing `zaire.zon`, relative to the workspace.
